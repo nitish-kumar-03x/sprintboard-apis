@@ -65,6 +65,7 @@ The API is fully documented using Swagger. Once the server is running, you can e
 #### Auth
 - **POST** `/api/public/auth/register` - Register a new user (supports avatar upload)
 - **POST** `/api/public/auth/login` - Login and receive a JWT
+- **POST** `/api/public/auth/logout` - Logout and invalidate/blacklist the current JWT in Redis
 - **POST** `/api/public/auth/forgot-password` - Request a 6-digit OTP to your email
 - **POST** `/api/public/auth/reset-password` - Reset your password using your email, OTP, and new password
 

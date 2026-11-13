@@ -42,4 +42,20 @@ const resetPassword = async (req, res) => {
   }
 };
 
-module.exports = { forgotPassword, resetPassword, register, login };
+const logout = async (req, res) => {
+  try {
+    let token = req.token;
+    if (!token && req.headers.authorization) {
+      const parts = req.headers.authorization.split(" ");
+      if (parts.length === 2 && parts[0] === "Bearer") {
+        token = parts[1];
+      }
+    }
+    const result = await authService.logoutUser(token);
+    return sendResponse(res, 200, true, "User logged out successfully", result);
+  } catch (error) {
+    return errorHandler(error, res);
+  }
+};
+
+module.exports = { forgotPassword, resetPassword, register, login, logout };

@@ -6,7 +6,9 @@ const {
   login,
   forgotPassword,
   resetPassword,
+  logout,
 } = require("../controllers/authController");
+const authMiddleware = require("../middlewares/authMiddleware");
 const {
   loginLimiter,
   registerLimiter,
@@ -133,5 +135,21 @@ authRouter.post("/forgot-password", forgotPassword);
  *         description: Password reset successfully
  */
 authRouter.post("/reset-password", resetPassword);
+
+/**
+ * @swagger
+ * /api/public/auth/logout:
+ *   post:
+ *     summary: Logout user (Invalidates/blacklists current JWT)
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: User logged out successfully
+ *       401:
+ *         description: Unauthorized - Invalid, blacklisted, or missing token
+ */
+authRouter.post("/logout", authMiddleware, logout);
 
 module.exports = authRouter;

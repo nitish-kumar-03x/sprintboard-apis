@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const pool = require("../config/database");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
@@ -91,6 +92,7 @@ const loginUser = async (data) => {
 
   const token = jwt.sign(payload, process.env.JWT_SECRET, {
     expiresIn: "1d",
+    jwtid: crypto.randomUUID(), // Guaranteed unique identifier per session
   });
 
   // Background task, no need to wait
@@ -167,10 +169,32 @@ const resetPassword = async (email, otp, newPassword) => {
   return { message: "Password updated successfully" };
 };
 
+const logoutUser = async (token) => {
+  if (!token) {
+    throw new CustomError("Please log in first", 400);
+  }
+
+  const decoded = jwt.decode(token);
+  if (!decoded || !decoded.exp) {
+    return { message: "Logged out successfully" };
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const remainingTime = decoded.exp - now;
+
+  if (remainingTime > 0 && redisClient.isOpen) {
+    const key = decoded.jti ? `blacklist:${decoded.jti}` : `blacklist:${token}`;
+    await redisClient.setEx(key, remainingTime, "revoked");
+  }
+
+  return { message: "Logged out successfully" };
+};
+
 module.exports = {
   forgotPassword,
   resetPassword,
   registerUser,
   loginUser,
+  logoutUser,
   cleanupUploadedFile,
 };
