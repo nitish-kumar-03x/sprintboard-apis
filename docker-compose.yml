@@ -4,8 +4,8 @@ services:
     ports:
       - "3306:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: sprintboard
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
     volumes:
       - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
 
@@ -19,13 +19,13 @@ services:
     restart: on-failure
     working_dir: /app
     ports:
-      - "8000:8000"
+      - "${PORT}:${PORT}"
     volumes:
       - .:/app
     env_file:
       - .env
     environment:
-      DATABASE_URL: mysql://root:root@mysql:3306/sprintboard
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
       REDIS_URL: redis://redis:6379
     command: npx nodemon -L --watch src --ignore logs src/app/server.js
     depends_on:
@@ -41,7 +41,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: mysql://root:root@mysql:3306/sprintboard
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
       REDIS_URL: redis://redis:6379
     command: npx nodemon -L --watch src --ignore logs src/worker/worker.js
     depends_on:
