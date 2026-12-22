@@ -42,6 +42,10 @@ CREATE TABLE Tasks (
     FOREIGN KEY (projectId) REFERENCES Projects(id)
 );
 
+CREATE INDEX idx_tasks_project_deleted ON Tasks(projectId, isDeleted);
+CREATE INDEX idx_tasks_assigned_status ON Tasks(assignedTo, status, isDeleted);
+CREATE INDEX idx_tasks_created_at ON Tasks(createdAt DESC);
+
 CREATE TABLE TaskComments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     taskId INT NOT NULL,
@@ -52,4 +56,24 @@ CREATE TABLE TaskComments (
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (taskId) REFERENCES Tasks(id),
     FOREIGN KEY (userId) REFERENCES Users(id)
+);
+
+CREATE INDEX idx_comments_task ON TaskComments(taskId, createdAt);
+
+CREATE TABLE WorkerLogs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    queueName VARCHAR(100) NOT NULL,
+    jobId VARCHAR(100) DEFAULT NULL,
+    jobName VARCHAR(100) NOT NULL,
+    status ENUM('PROCESSING', 'COMPLETED', 'FAILED') NOT NULL DEFAULT 'PROCESSING',
+    payload JSON DEFAULT NULL,
+    attemptsMade INT DEFAULT 0,
+    errorMessage TEXT DEFAULT NULL,
+    startedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finishedAt DATETIME DEFAULT NULL,
+    durationMs INT DEFAULT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_worker_logs_status (queueName, status, createdAt DESC),
+    INDEX idx_worker_logs_job (queueName, jobId)
 );

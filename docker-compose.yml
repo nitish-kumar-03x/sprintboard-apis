@@ -1,0 +1,49 @@
+services:
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: sprintboard
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  api:
+    image: node:22-alpine
+    restart: on-failure
+    working_dir: /app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://root:root@mysql:3306/sprintboard
+      REDIS_URL: redis://redis:6379
+    command: node src/app/server.js
+    depends_on:
+      - mysql
+      - redis
+
+  worker:
+    image: node:22-alpine
+    restart: on-failure
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://root:root@mysql:3306/sprintboard
+      REDIS_URL: redis://redis:6379
+    command: node src/worker/worker.js
+    depends_on:
+      - mysql
+      - redis

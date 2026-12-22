@@ -1,86 +1,100 @@
 # Sprintboard APIs
 
-A robust, feature-rich backend API for a project and task management tool (Sprintboard). Built with Node.js, Express, and MySQL, this API supports Role-Based Access Control (RBAC), background job processing via BullMQ, stateless JWT authentication, and automated AI features like task description improvements and speech-to-text transcription via Gemini.
+A production-ready backend API for a project and task management platform (**Sprintboard**). Built with **Node.js, Express, MySQL, Redis, and BullMQ**, featuring RBAC, Joi request validation, Redis-backed OTP & JWT `jti` blacklisting, decoupled background email workers with MySQL job audit logs, structured Pino logging, and Swagger OpenAPI docs.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client([Client / Frontend]) -->|HTTP + Bearer JWT| API[Express API Server]
+    API -->|Queries & Transactions| MySQL[(MySQL 8.0)]
+    API -->|Cache, OTP & Blacklist| Redis[(Redis 7)]
+    API -->|Enqueue Email Jobs| Redis
+    Redis -->|Consume Jobs| Worker[BullMQ Worker Process]
+    Worker -->|Send Emails| SMTP[Gmail SMTP]
+    Worker -->|Audit Status| MySQL
+```
 
 ## Tech Stack
 
-- **Framework:** Node.js, Express.js
-- **Database:** MySQL
-- **Caching & Message Queue:** Redis, BullMQ
-- **Authentication:** JWT (JSON Web Tokens), bcrypt
-- **File Uploads:** Multer, Cloudinary
+- **Runtime & Framework:** Node.js (v22+), Express.js
+- **Database:** MySQL 8.0 (`mysql2` connection pool + ACID transactions + composite indexes)
+- **Caching & Queue:** Redis (`ioredis`), BullMQ (separate worker process + retry backoff + `WorkerLogs`)
+- **Security & Validation:** `helmet`, `cors`, `express-rate-limit`, `joi`, `bcryptjs`, JWT (`jti` revocation)
+- **Logging & Monitoring:** `pino`, `pino-http` (`X-Request-Id` tracing), `/health` endpoint
+- **File Uploads & AI:** Multer, Cloudinary, Google Gemini AI
+- **Code Quality & DevOps:** Prettier, Docker Compose
 - **Documentation:** Swagger UI
-
-## Features
-
-- **Role-Based Access Control:** Separate roles for `manager` and `employee`.
-- **Advanced Task Management:** Create, update, assign, and track the progress of tasks and projects.
-- **Background Processing:** Non-blocking email notifications sent via BullMQ workers.
-- **Secure Authentication:** JWT-based stateless authentication and a secure, Redis-backed OTP flow for password resets.
-- **Profile Management:** Users can customize their themes dark/light and upload avatars directly to Cloudinary.
 
 ## Prerequisites
 
-- **Node.js** (v22+ recommended)
-- **MySQL** Server
-- **Redis** Server
-- **Cloudinary** Account (for image uploads)
-- **Gmail Account** (or any SMTP server for sending emails)
+- **Docker Desktop** (recommended for instant MySQL + Redis setup) **OR** local MySQL 8 & Redis 7
+- **Node.js** v22+
+- **Cloudinary**, **Gmail App Password**, and **Gemini API Key** (for uploads, email, and AI routes)
 
-## Installation & Setup
+## Quick Start (Docker Compose)
 
 1. **Clone the repository**
-   \`\`\`bash
+   ```bash
    git clone https://github.com/nitish-kumar-03x/sprintboard-apis.git
    cd sprintboard-apis
-   \`\`\`
+   ```
 
 2. **Install dependencies**
-   \`\`\`bash
+   ```bash
    npm install
-   \`\`\`
+   ```
 
-3. **Set up Environment Variables**
-   Rename `.env.example` to `.env` and fill in your credentials:
+3. **Set up environment variables**
+   Copy `.env.example` to `.env` and fill in your credentials (`DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, etc.).
 
-4. **Initialize Database**
-   Import the `schema.sql` file into your MySQL database to create the required tables.
+4. **Start everything with Docker (`mysql`, `redis`, `api`, `worker`)**
+   ```bash
+   docker compose up -d
+   ```
+   *Or run only MySQL & Redis in Docker and start Node.js locally:*
+   ```bash
+   docker compose up -d mysql redis
+   npm run dev          # Terminal 1: HTTP API server
+   npm run worker:dev   # Terminal 2: BullMQ email worker
+   ```
 
-5. **Start the server**
-   \`\`\`bash
-   # Development mode with hot-reloading
-   npm run dev
-   
-   # Production mode
-   npm start
-   \`\`\`
+## Code Quality
 
-## API Endpoints
+```bash
+# Check Prettier formatting
+npm run format:check
+```
 
-The API is fully documented using Swagger. Once the server is running, you can explore and interact with all endpoints at:
-**`http://localhost:3000/docs`**
+## API Endpoints & Documentation
+
+Interactive Swagger UI is available at:
+**`http://localhost:8000/docs`** *(Live Demo: add deployed `/docs` URL here)*
 
 ### Summary of available routes:
+
+#### Health
+- **GET** `/health` - Check API, MySQL, and Redis status (`200` healthy / `503` degraded)
 
 #### Auth
 - **POST** `/api/public/auth/register` - Register a new user (supports avatar upload)
 - **POST** `/api/public/auth/login` - Login and receive a JWT
-- **POST** `/api/public/auth/logout` - Logout and invalidate/blacklist the current JWT in Redis
-- **POST** `/api/public/auth/forgot-password` - Request a 6-digit OTP to your email
-- **POST** `/api/public/auth/reset-password` - Reset your password using your email, OTP, and new password
+- **POST** `/api/public/auth/logout` - Logout and blacklist current JWT (`jti`) in Redis
+- **POST** `/api/public/auth/forgot-password` - Request a 6-digit OTP (rate limited)
+- **POST** `/api/public/auth/reset-password` - Reset password using email, OTP, and new password
 
 #### Users
 - **GET** `/api/private/users/me` - Get the current logged-in user's profile
 - **PUT** `/api/private/users/me` - Edit user profile (name, avatar)
 - **GET** `/api/private/users/all-users` - Get a list of all users
-- **PUT** `/api/private/users/theme` - Update user theme preference
+- **PUT** `/api/private/users/theme` - Update user theme preference (`light` / `dark`)
 
 #### Tasks
 - **POST** `/api/private/tasks` - Create a new task *(Manager only)*
-- **GET** `/api/private/tasks` - Get a paginated and filterable list of tasks (query params: `page`, `limit`, `status`, `priority`, `assignedTo`, `projectId`, etc.)
-- **GET** `/api/private/tasks/:id` - Get details of a specific task
-- **PUT** `/api/private/tasks/update/:id` - Master route to update task details, priority, assignee, status, and progress
-- **DELETE** `/api/private/tasks/:id` - Delete a task *(Manager only)*
+- **GET** `/api/private/tasks` - Get a paginated and filterable list of tasks
+- **GET** `/api/private/tasks/:id` - Get details & comments of a specific task
+- **PUT** `/api/private/tasks/update/:id` - Update task details, priority, assignee, status, and progress *(Manager only)*
+- **DELETE** `/api/private/tasks/:id` - Soft-delete a task *(Manager only)*
 - **POST** `/api/private/tasks/comments` - Add a comment to a task
 
 #### Projects
@@ -88,10 +102,10 @@ The API is fully documented using Swagger. Once the server is running, you can e
 - **GET** `/api/private/projects` - Get all projects
 - **GET** `/api/private/projects/:id` - Get a specific project by ID
 - **PUT** `/api/private/projects/:id` - Update a project *(Manager only)*
-- **DELETE** `/api/private/projects/:id` - Delete a project *(Manager only)*
+- **DELETE** `/api/private/projects/:id` - Delete a project and related tasks/comments atomically *(Manager only)*
 
 #### Dashboard
-- **GET** `/api/private/dashboard` - Get dashboard statistics (leveraging Redis caching)
+- **GET** `/api/private/dashboard` - Get dashboard statistics (Redis cached with write invalidation)
 
 #### AI
 - **POST** `/api/private/ai/improve-description` - Uses Gemini AI to improve task/project descriptions
