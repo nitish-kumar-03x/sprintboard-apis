@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { isTokenBlacklisted } = require("../../shared/config/redis");
+const { logger } = require("../../shared/utils/logger");
 
 const authMiddleware = async (req, res, next) => {
   try {
@@ -29,7 +30,7 @@ const authMiddleware = async (req, res, next) => {
         });
       }
     } catch (redisError) {
-      console.warn("Redis error:", redisError.message);
+      logger.warn({ err: redisError.message }, "Redis blacklist check failed");
     }
 
     req.user = details;

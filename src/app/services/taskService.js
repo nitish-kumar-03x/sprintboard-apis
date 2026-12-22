@@ -247,7 +247,7 @@ const getTasks = async (queryData) => {
 
 const getTaskById = async (id) => {
   if (!id) {
-    throw new CustomError("Task ID is Required.", 400);
+    throw new CustomError("Task ID is required", 400);
   }
 
   const task = await getTaskByIdHelper(id);
@@ -274,7 +274,7 @@ const updateTask = async (id, data) => {
   } = data;
 
   if (!id) {
-    throw new CustomError("Task ID is Required.", 400);
+    throw new CustomError("Task ID is required", 400);
   }
 
   const task = await getTaskByIdHelper(id);
@@ -354,7 +354,7 @@ const updateTask = async (id, data) => {
 
 const deleteTask = async (id) => {
   if (!id) {
-    throw new CustomError("Task ID is Required.", 400);
+    throw new CustomError("Task ID is required", 400);
   }
 
   const task = await getTaskByIdHelper(id);

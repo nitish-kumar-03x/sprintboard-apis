@@ -1,5 +1,6 @@
 const { Queue } = require("bullmq");
 const { redisClient, isRedisReady } = require("../config/redis");
+const { logger } = require("../utils/logger");
 
 const emailQueue = new Queue("email-queue", {
   connection: redisClient,
@@ -7,7 +8,7 @@ const emailQueue = new Queue("email-queue", {
 
 const enqueueEmail = async (options) => {
   if (!isRedisReady()) {
-    console.warn("Redis unavailable: skipping email queue for", options.to);
+    logger.warn({ to: options.to }, "Redis unavailable: skipping email queue");
     return false;
   }
 

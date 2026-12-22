@@ -7,7 +7,6 @@ const {
   updateProjectSchema,
   idParamSchema,
 } = require("../validators/project.validator");
-const projectRouter = express.Router();
 const {
   createProject,
   getProjects,
@@ -15,6 +14,8 @@ const {
   updateProject,
   deleteProject,
 } = require("../controllers/projectController");
+
+const projectRouter = express.Router();
 
 /**
  * @swagger

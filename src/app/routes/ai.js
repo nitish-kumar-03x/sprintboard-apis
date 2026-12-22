@@ -1,13 +1,14 @@
 const express = require("express");
 const authMiddleware = require("../middlewares/authMiddleware");
-const aiRouter = express.Router();
+const uploadMiddleware = require("../middlewares/uploadMiddleware");
+const validate = require("../middlewares/validateMiddleware");
+const { improveDescriptionSchema } = require("../validators/ai.validator");
 const {
   generateImprovedDescription,
   convertSpeechToText,
 } = require("../controllers/aiController");
-const uploadMiddleware = require("../middlewares/uploadMiddleware");
-const validate = require("../middlewares/validateMiddleware");
-const { improveDescriptionSchema } = require("../validators/ai.validator");
+
+const aiRouter = express.Router();
 
 /**
  * @swagger

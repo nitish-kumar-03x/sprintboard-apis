@@ -1,5 +1,6 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const CustomError = require("../../shared/utils/CustomError");
+const { logger } = require("../../shared/utils/logger");
 
 const generateImprovedDescription = async (title, description) => {
   if (!title || !description) {
@@ -18,7 +19,7 @@ Simple Description: ${description}`;
     const response = await result.response;
     return response.text().trim();
   } catch (error) {
-    console.error("Error generating AI description:", error);
+    logger.error({ err: error.message }, "Failed to generate AI description");
     throw new CustomError("Failed to generate improved description", 500);
   }
 };
@@ -46,7 +47,7 @@ const convertSpeechToText = async (file) => {
     const response = await result.response;
     return response.text().trim();
   } catch (error) {
-    console.error("Error converting speech to text:", error);
+    logger.error({ err: error.message }, "Failed to convert speech to text");
     throw new CustomError("Failed to convert speech to text", 500);
   }
 };

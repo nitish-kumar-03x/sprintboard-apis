@@ -18,11 +18,17 @@ const {
   cloudinary,
 } = require("../../shared/config/cloudinary");
 const CustomError = require("../../shared/utils/CustomError");
+const { logger } = require("../../shared/utils/logger");
 
 const cleanupUploadedFile = (file) => {
   if (file && file.public_id) {
     cloudinary.uploader.destroy(file.public_id, (err) => {
-      if (err) console.error("Failed to delete from cloudinary:", err.message);
+      if (err) {
+        logger.error(
+          { err: err.message },
+          "Failed to delete file from Cloudinary",
+        );
+      }
     });
   }
 };
@@ -42,23 +48,16 @@ const registerUser = async (data, file) => {
   }
 
   if (role === "manager") {
-    if (
-      process.env.ALLOW_MANAGER_SIGNUP === "false" ||
-      (process.env.NODE_ENV === "production" &&
-        process.env.ALLOW_MANAGER_SIGNUP !== "true" &&
-        (!process.env.MANAGER_SIGNUP_CODE ||
-          managerCode !== process.env.MANAGER_SIGNUP_CODE))
-    ) {
+    const expectedCode = process.env.MANAGER_SIGNUP_CODE;
+
+    if (!expectedCode) {
       cleanupUploadedFile(file);
-      throw new CustomError("Manager self-registration is restricted", 403);
+      throw new CustomError("Manager registration is currently disabled", 403);
     }
 
-    if (
-      process.env.MANAGER_SIGNUP_CODE &&
-      managerCode !== process.env.MANAGER_SIGNUP_CODE
-    ) {
+    if (!managerCode || managerCode !== expectedCode) {
       cleanupUploadedFile(file);
-      throw new CustomError("Invalid manager registration code", 403);
+      throw new CustomError("Invalid manager signup code", 403);
     }
   }
 
@@ -113,13 +112,13 @@ const loginUser = async (data) => {
   const foundUser = rows[0];
 
   if (!foundUser) {
-    throw new CustomError("User Not Found", 400);
+    throw new CustomError("User not found", 400);
   }
 
   const isPasswordMatched = await bcrypt.compare(password, foundUser.password);
 
   if (!isPasswordMatched) {
-    throw new CustomError("Email or Password is Incorrect", 400);
+    throw new CustomError("Invalid email or password", 400);
   }
 
   const payload = {
@@ -130,12 +129,11 @@ const loginUser = async (data) => {
 
   const token = jwt.sign(payload, process.env.JWT_SECRET, {
     expiresIn: "1d",
-    jwtid: crypto.randomUUID(), // Guaranteed unique identifier per session
+    jwtid: crypto.randomUUID(),
   });
 
-  // Background task, no need to wait
   sendLoginNotification(foundUser.email, foundUser.name).catch((err) =>
-    console.error("Login notification failed:", err.message),
+    logger.warn({ err: err.message }, "Login notification failed"),
   );
 
   return {
@@ -164,12 +162,10 @@ const forgotPassword = async (email) => {
   const user = rows[0];
   if (!user) throw new CustomError("User not found", 404);
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digit OTP
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
   const hashedOtp = await bcrypt.hash(otp, 10);
 
-  // Store hashed OTP in Redis, expiring in 15 mins (900 seconds)
   await setOtp(normalizedEmail, hashedOtp, 900);
-
   await sendOTPEmail(user.email, user.name, otp);
 
   return { message: "OTP sent to email" };
@@ -177,7 +173,7 @@ const forgotPassword = async (email) => {
 
 const resetPassword = async (email, otp, newPassword) => {
   if (!email || !otp || !newPassword) {
-    throw new CustomError("email, otp, and newPassword are required", 400);
+    throw new CustomError("Email, OTP, and new password are required", 400);
   }
   if (!isRedisReady()) {
     throw new CustomError(
@@ -196,12 +192,11 @@ const resetPassword = async (email, otp, newPassword) => {
   const storedHashedOtp = await getOtp(normalizedEmail);
   if (!storedHashedOtp) {
     throw new CustomError(
-      "OTP session expired or not found. Please request a new one.",
+      "OTP expired or not found. Please request a new one.",
       400,
     );
   }
 
-  // Verify OTP
   const isOtpMatched = await bcrypt.compare(otp.toString(), storedHashedOtp);
   if (!isOtpMatched) {
     throw new CustomError("Invalid OTP", 400);
@@ -213,7 +208,6 @@ const resetPassword = async (email, otp, newPassword) => {
     user.id,
   ]);
 
-  // Remove the OTP from Redis once used
   await deleteOtp(normalizedEmail);
 
   return { message: "Password updated successfully" };

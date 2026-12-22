@@ -9,7 +9,6 @@ const {
   addCommentSchema,
   idParamSchema,
 } = require("../validators/task.validator");
-const tasksRouter = express.Router();
 const {
   createTask,
   getTasks,
@@ -18,6 +17,8 @@ const {
   deleteTask,
   addComment,
 } = require("../controllers/taskController");
+
+const tasksRouter = express.Router();
 
 /**
  * @swagger
@@ -147,7 +148,6 @@ tasksRouter.get(
   getTasks,
 );
 
-// Maintained for backward compatibility
 tasksRouter.post("/all", authMiddleware, validate(getTasksSchema), getTasks);
 
 /**

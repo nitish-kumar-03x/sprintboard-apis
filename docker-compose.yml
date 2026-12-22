@@ -27,7 +27,7 @@ services:
     environment:
       DATABASE_URL: mysql://root:root@mysql:3306/sprintboard
       REDIS_URL: redis://redis:6379
-    command: node src/app/server.js
+    command: npx nodemon -L --watch src --ignore logs src/app/server.js
     depends_on:
       - mysql
       - redis
@@ -43,7 +43,7 @@ services:
     environment:
       DATABASE_URL: mysql://root:root@mysql:3306/sprintboard
       REDIS_URL: redis://redis:6379
-    command: node src/worker/worker.js
+    command: npx nodemon -L --watch src --ignore logs src/worker/worker.js
     depends_on:
       - mysql
       - redis

@@ -1,6 +1,18 @@
 const express = require("express");
-const authRouter = express.Router();
-const multerUploader = require("../middlewares/uploadMiddleware");
+const authMiddleware = require("../middlewares/authMiddleware");
+const uploadMiddleware = require("../middlewares/uploadMiddleware");
+const validate = require("../middlewares/validateMiddleware");
+const {
+  loginLimiter,
+  registerLimiter,
+  otpLimiter,
+} = require("../middlewares/rateLimitMiddleware");
+const {
+  registerSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} = require("../validators/auth.validator");
 const {
   register,
   login,
@@ -8,19 +20,8 @@ const {
   resetPassword,
   logout,
 } = require("../controllers/authController");
-const authMiddleware = require("../middlewares/authMiddleware");
-const {
-  loginLimiter,
-  registerLimiter,
-  otpLimiter,
-} = require("../middlewares/rateLimitMiddleware");
-const validate = require("../middlewares/validateMiddleware");
-const {
-  registerSchema,
-  loginSchema,
-  forgotPasswordSchema,
-  resetPasswordSchema,
-} = require("../validators/auth.validator");
+
+const authRouter = express.Router();
 
 /**
  * @swagger
@@ -28,6 +29,7 @@ const {
  *   post:
  *     summary: Register a new user
  *     tags: [Auth]
+ *     security: []
  *     requestBody:
  *       required: true
  *       content:
@@ -48,6 +50,11 @@ const {
  *                 type: string
  *               role:
  *                 type: string
+ *                 enum: [employee, manager]
+ *                 default: employee
+ *               managerCode:
+ *                 type: string
+ *                 description: Required when role is "manager" (must match MANAGER_SIGNUP_CODE)
  *               avatar:
  *                 type: string
  *                 format: binary
@@ -56,11 +63,13 @@ const {
  *         description: User registered successfully
  *       400:
  *         description: Bad request
+ *       403:
+ *         description: Forbidden - Invalid or disabled manager signup code
  */
 authRouter.post(
   "/register",
   registerLimiter,
-  multerUploader.single("avatar"),
+  uploadMiddleware.single("avatar"),
   validate(registerSchema),
   register,
 );
@@ -69,8 +78,9 @@ authRouter.post(
  * @swagger
  * /api/public/auth/login:
  *   post:
- *     summary: Login user
+ *     summary: Log in a user
  *     tags: [Auth]
+ *     security: []
  *     requestBody:
  *       required: true
  *       content:
@@ -97,8 +107,9 @@ authRouter.post("/login", loginLimiter, validate(loginSchema), login);
  * @swagger
  * /api/public/auth/forgot-password:
  *   post:
- *     summary: Request password reset
+ *     summary: Send password reset OTP
  *     tags: [Auth]
+ *     security: []
  *     requestBody:
  *       required: true
  *       content:
@@ -125,8 +136,9 @@ authRouter.post(
  * @swagger
  * /api/public/auth/reset-password:
  *   post:
- *     summary: Reset password
+ *     summary: Reset password with OTP
  *     tags: [Auth]
+ *     security: []
  *     requestBody:
  *       required: true
  *       content:
@@ -159,7 +171,7 @@ authRouter.post(
  * @swagger
  * /api/public/auth/logout:
  *   post:
- *     summary: Logout user (Invalidates/blacklists current JWT)
+ *     summary: Log out current user
  *     tags: [Auth]
  *     security:
  *       - bearerAuth: []
@@ -167,7 +179,7 @@ authRouter.post(
  *       200:
  *         description: User logged out successfully
  *       401:
- *         description: Unauthorized - Invalid, blacklisted, or missing token
+ *         description: Unauthorized
  */
 authRouter.post("/logout", authMiddleware, logout);
 

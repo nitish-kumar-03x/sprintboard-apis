@@ -1,7 +1,6 @@
 const express = require("express");
-const userRouter = express.Router();
 const authMiddleware = require("../middlewares/authMiddleware");
-const multerUploader = require("../middlewares/uploadMiddleware");
+const uploadMiddleware = require("../middlewares/uploadMiddleware");
 const validate = require("../middlewares/validateMiddleware");
 const {
   updateThemeSchema,
@@ -13,6 +12,8 @@ const {
   getAllUsers,
   updateTheme,
 } = require("../controllers/userController");
+
+const userRouter = express.Router();
 
 /**
  * @swagger
@@ -107,7 +108,7 @@ userRouter.put(
 userRouter.put(
   "/me",
   authMiddleware,
-  multerUploader.single("avatar"),
+  uploadMiddleware.single("avatar"),
   validate(updateUserSchema),
   updateUser,
 );

@@ -55,4 +55,9 @@ const updateUser = async (req, res) => {
   }
 };
 
-module.exports = { updateUser, getUser, getAllUsers, updateTheme };
+module.exports = {
+  getUser,
+  getAllUsers,
+  updateTheme,
+  updateUser,
+};

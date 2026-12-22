@@ -1,6 +1,7 @@
 const IORedis = require("ioredis");
 const dotenv = require("dotenv");
 const path = require("path");
+const { logger } = require("../utils/logger");
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
@@ -10,7 +11,7 @@ const redisClient = new IORedis(process.env.REDIS_URL, {
 });
 
 redisClient.on("error", (err) => {
-  console.error("Redis Client Error:", err.message);
+  logger.error({ err: err.message || err.code }, "Redis client error");
 });
 
 const isRedisReady = () => redisClient.status === "ready";

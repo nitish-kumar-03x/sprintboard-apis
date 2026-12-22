@@ -1,4 +1,5 @@
 const aiService = require("../services/aiService");
+const sendResponse = require("../../shared/utils/responseHandler");
 const errorHandler = require("../../shared/utils/errorHandler");
 
 const generateImprovedDescription = async (req, res) => {
@@ -8,9 +9,7 @@ const generateImprovedDescription = async (req, res) => {
       title,
       description,
     );
-
-    return res.status(200).json({
-      success: true,
+    return sendResponse(res, 200, true, "Description improved", {
       improvedDescription,
     });
   } catch (error) {
@@ -21,11 +20,7 @@ const generateImprovedDescription = async (req, res) => {
 const convertSpeechToText = async (req, res) => {
   try {
     const text = await aiService.convertSpeechToText(req.file);
-
-    return res.status(200).json({
-      success: true,
-      text,
-    });
+    return sendResponse(res, 200, true, "Audio converted to text", { text });
   } catch (error) {
     return errorHandler(error, res);
   }

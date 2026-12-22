@@ -1,7 +1,23 @@
 const pool = require("../../shared/config/database");
+const { getCache, setCache } = require("../../shared/config/redis");
+const { logger } = require("../../shared/utils/logger");
 const { mapTaskResult } = require("./taskService");
 
 const getDashboardStats = async (userId) => {
+  const cacheKey = `dashboard:${userId}`;
+
+  try {
+    const cachedData = await getCache(cacheKey);
+    if (cachedData) {
+      return cachedData;
+    }
+  } catch (redisError) {
+    logger.warn(
+      { err: redisError.message },
+      "Redis dashboard cache read failed",
+    );
+  }
+
   const [overviewRows] = await pool.query(`
     SELECT 
       COUNT(*) as totalTasks,
@@ -50,7 +66,7 @@ const getDashboardStats = async (userId) => {
 
   const recentTasks = recentTasksRaw.map(mapTaskResult);
 
-  return {
+  const stats = {
     overview: {
       totalTasks: overviewRows[0].totalTasks,
       completedTasks: overviewRows[0].completedTasks,
@@ -70,6 +86,19 @@ const getDashboardStats = async (userId) => {
     },
     recentTasks,
   };
+
+  try {
+    await setCache(cacheKey, stats, 60);
+  } catch (redisError) {
+    logger.warn(
+      { err: redisError.message },
+      "Redis dashboard cache write failed",
+    );
+  }
+
+  return stats;
 };
 
-module.exports = { getDashboardStats };
+module.exports = {
+  getDashboardStats,
+};
